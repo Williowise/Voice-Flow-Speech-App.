@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VoiceFlow</title>
+    <!-- Font Awesome for Icons (using CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        'primary-light': '#3B82F6',
+                        'primary-dark': '#8B5CF6',
+                        'bg-light': '#F3F4F6',
+                        'bg-dark': '#1F2937',
+                        'card-light': '#FFFFFF',
+                        'card-dark': '#374151',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom styles for dark mode and dynamic elements */
+        :root {
+            --bg: #F3F4F6;
+            --text: #1F2937;
+            --card-bg: #FFFFFF;
+            --primary: #3B82F6;
+            --mic-color: #10B981;
+        }
+        .dark {
+            --bg: #1F2937;
+            --text: #F3F4F6;
+            --card-bg: #374151;
+            --primary: #8B5CF6;
+            --mic-color: #059669;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .mic-btn {
+            background-color: var(--mic-color);
+            transition: all 0.2s;
+        }
+        
+        .mic-btn:hover {
+            opacity: 0.9;
+            transform: scale(1.05);
+        }
+
+        .mic-btn.active {
+            background-color: #EF4444; /* Red color when recording */
+            animation: pulse-red 1.5s infinite;
+        }
+
+        @keyframes pulse-red {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+        /* Toast styles */
+        #toast-container {
+            position: fixed;
+            top: 1rem;
+            right: 1rem;
+            z-index: 50;
+        }
+        .toast {
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out, transform 0.3s ease-in-out;
+            transform: translateX(100%);
+        }
+        .toast.show {
+            opacity: 1;
+            transform: translateX(0);
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 sm:p-8">
+
+    <div id="toast-container"></div>
+
+    <div class="max-w-6xl mx-auto">
+        <header class="flex flex-col sm:flex-row justify-between items-center py-4 px-6 bg-card-light dark:bg-card-dark rounded-xl shadow-lg mb-8">
+            <h1 class="text-3xl font-extrabold text-primary-light dark:text-primary-dark mb-4 sm:mb-0">
+                <i class="fas fa-microphone-alt mr-2"></i> VoiceFlow
+            </h1>
+            <button id="darkToggle" class="bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 font-semibold py-2 px-4 rounded-full transition duration-300 hover:bg-gray-300 dark:hover:bg-gray-600">
+                <i class="fas fa-moon" id="toggle-icon"></i> Dark Mode
+            </button>
+        </header>
+
+        <!-- Main Content Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+            
+            <!-- Textbox 1 (STT & TTS) -->
+            <div id="text-section-1" class="p-6 bg-card-light dark:bg-card-dark rounded-xl shadow-lg border-t-4 border-primary-light dark:border-primary-dark">
+                <h3 class="text-xl font-bold mb-4 text-gray-800 dark:text-gray-200">Textbox 1: Speech-to-Text & Output</h3>
+                <div class="relative mb-4">
+                    <textarea id="textBox1" placeholder="Click the microphone to start dictating or type text here..." class="w-full h-40 p-4 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:border-primary-light dark:focus:border-primary-dark bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-gray-100 resize-y"></textarea>
+                    <button class="mic-btn absolute bottom-3 right-3 p-3 text-white rounded-full transition duration-300 shadow-md" id="mic1" title="Start Dictation">
+                        <i class="fa fa-microphone text-lg"></i>
+                    </button>
+                </div>
+                <div class="flex space-x-4">
+                    <button class="speak-btn flex-1 py-3 rounded-lg text-white font-semibold transition duration-300 shadow-md bg-primary-light dark:bg-primary-dark hover:opacity-90" id="speak1" title="Read Textbox 1 Aloud">
+                        <i class="fa fa-volume-up mr-2"></i> Speak
+                    </button>
+                    <button class="stop-btn w-1/4 py-3 bg-red-600 hover:bg-red-700 rounded-lg text-white font-semibold transition duration-300 shadow-md disabled:opacity-50" id="stop1" title="Stop Speaking" disabled>
+                        <i class="fa fa-stop mr-1"></i> Stop
+                    </button>
+                </div>
+            </div>
+
+            <!-- Textbox 2 (STT & TTS) -->
+            <div id="text-section-2" class="p-6 bg-card-light dark:bg-card-dark rounded-xl shadow-lg border-t-4 border-primary-light dark:border-primary-dark">
+                <h3 class="text-xl font-bold mb-4 text-gray-800 dark:text-gray-200">Textbox 2: Speech-to-Text & Output</h3>
+                <div class="relative mb-4">
+                    <textarea id="textBox2" placeholder="Click the microphone to start dictating or type text here..." class="w-full h-40 p-4 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:border-primary-light dark:focus:border-primary-dark bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-gray-100 resize-y"></textarea>
+                    <button class="mic-btn absolute bottom-3 right-3 p-3 text-white rounded-full transition duration-300 shadow-md" id="mic2" title="Start Dictation">
+                        <i class="fa fa-microphone text-lg"></i>
+                    </button>
+                </div>
+                <div class="flex space-x-4">
+                    <button class="speak-btn flex-1 py-3 rounded-lg text-white font-semibold transition duration-300 shadow-md bg-primary-light dark:bg-primary-dark hover:opacity-90" id="speak2" title="Read Textbox 2 Aloud">
+                        <i class="fa fa-volume-up mr-2"></i> Speak
+                    </button>
+                    <button class="stop-btn w-1/4 py-3 bg-red-600 hover:bg-red-700 rounded-lg text-white font-semibold transition duration-300 shadow-md disabled:opacity-50" id="stop2" title="Stop Speaking" disabled>
+                        <i class="fa fa-stop mr-1"></i> Stop
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Shared Controls Section -->
+        <div class="p-6 bg-card-light dark:bg-card-dark rounded-xl shadow-lg">
+            <h3 class="text-xl font-bold mb-4 text-gray-800 dark:text-gray-200"><i class="fas fa-sliders-h mr-2"></i> Voice Controls</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+
+                <!-- Language Select -->
+                <div class="flex flex-col">
+                    <label for="languageSelect" class="font-medium mb-2 text-gray-700 dark:text-gray-300">Language:</label>
+                    <select id="languageSelect" class="p-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-light dark:focus:ring-primary-dark">
+                        <!-- Options populated by JS -->
+                    </select>
+                </div>
+
+                <!-- Voice Select -->
+                <div class="flex flex-col">
+                    <label for="voiceSelect" class="font-medium mb-2 text-gray-700 dark:text-gray-300">TTS Voice:</label>
+                    <select id="voiceSelect" class="p-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-light dark:focus:ring-primary-dark">
+                        <!-- Options populated by JS -->
+                    </select>
+                    <p id="voiceFeedback" class="text-sm mt-1 text-primary-light dark:text-primary-dark font-medium h-4"></p>
+                </div>
+
+                <!-- Rate Control -->
+                <div class="flex flex-col">
+                    <label for="rateControl" class="font-medium mb-2 text-gray-700 dark:text-gray-300">Voice Speed (<span id="rateValue">1.0</span>):</label>
+                    <input type="range" id="rateControl" min="0.5" max="2" value="1" step="0.1" class="w-full h-2 bg-gray-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer range-lg">
+                </div>
+
+                <!-- Pitch Control -->
+                <div class="flex flex-col">
+                    <label for="pitchControl" class="font-medium mb-2 text-gray-700 dark:text-gray-300">Voice Pitch (<span id="pitchValue">1.0</span>):</label>
+                    <input type="range" id="pitchControl" min="0" max="2" value="1" step="0.1" class="w-full h-2 bg-gray-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer range-lg">
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- Custom Toast Notification ---
+        function showToast(message, isError = false) {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+
+            const toast = document.createElement('div');
+            const colorClass = isError ? 'bg-red-500' : 'bg-green-500';
+            const icon = isError ? 'fa-exclamation-triangle' : 'fa-check-circle';
+
+            toast.className = `toast p-4 mb-2 rounded-lg shadow-xl text-white ${colorClass} flex items-center`;
+            toast.innerHTML = `<i class="fas ${icon} mr-2"></i> ${message}`;
+            
+            container.appendChild(toast);
+            
+            // Show the toast with a slight delay for transition
+            setTimeout(() => toast.classList.add('show'), 10);
+
+            // Hide and remove the toast
+            setTimeout(() => {
+                toast.classList.remove('show');
+                setTimeout(() => toast.remove(), 300); // Wait for transition to finish
+            }, 3000);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- DOM Elements ---
+            const textBox1 = document.getElementById('textBox1');
+            const textBox2 = document.getElementById('textBox2');
+            const mic1 = document.getElementById('mic1');
+            const mic2 = document.getElementById('mic2');
+            const speak1 = document.getElementById('speak1');
+            const speak2 = document.getElementById('speak2');
+            const stop1 = document.getElementById('stop1');
+            const stop2 = document.getElementById('stop2');
+            const languageSelect = document.getElementById('languageSelect');
+            const voiceSelect = document.getElementById('voiceSelect');
+            const voiceFeedback = document.getElementById('voiceFeedback');
+            const rateControl = document.getElementById('rateControl');
+            const pitchControl = document.getElementById('pitchControl');
+            const rateValue = document.getElementById('rateValue');
+            const pitchValue = document.getElementById('pitchValue');
+            const darkToggle = document.getElementById('darkToggle');
+            const toggleIcon = document.getElementById('toggle-icon');
+
+            // --- State ---
+            let activeTextbox = null;
+            let activeMicButton = null;
+            let voices = [];
+            let currentContent = ['', '']; // Used to store committed text for STT
+
+            // --- Utility Functions ---
+            const enableSpeakButtons = (enabled) => {
+                speak1.disabled = !enabled;
+                speak2.disabled = !enabled;
+            };
+
+            const toggleStopButton = (button, speaking) => {
+                button.disabled = !speaking;
+            };
+
+            // --- Dark Mode Logic ---
+            const currentTheme = localStorage.getItem('theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+            document.documentElement.classList.add(currentTheme);
+            toggleIcon.className = currentTheme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+
+            darkToggle.onclick = () => {
+                const isDark = document.documentElement.classList.toggle('dark');
+                const theme = isDark ? 'dark' : 'light';
+                localStorage.setItem('theme', theme);
+                toggleIcon.className = theme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+            };
+
+            // --- Range Control Updates ---
+            rateControl.oninput = () => rateValue.textContent = rateControl.value;
+            pitchControl.oninput = () => pitchValue.textContent = pitchControl.value;
+
+            // --- Speech Recognition (STT) Setup ---
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            let recognition = null;
+            let isListening = false;
+
+            if (SpeechRecognition) {
+                recognition = new SpeechRecognition();
+                recognition.continuous = true; 
+                recognition.interimResults = true; // Enabled for real-time feedback
+
+                const supportedSTTLanguages = [
+                    { code: 'en-US', name: 'English (US)' },
+                    { code: 'en-GB', name: 'English (UK)' },
+                    { code: 'fr-FR', name: 'French (France)' },
+                    { code: 'es-ES', name: 'Spanish (Spain)' },
+                    { code: 'de-DE', name: 'German' },
+                    { code: 'ja-JP', name: 'Japanese' }
+                ];
+
+                supportedSTTLanguages.forEach(lang => {
+                    const option = document.createElement('option');
+                    option.value = lang.code;
+                    option.textContent = lang.name;
+                    languageSelect.appendChild(option);
+                });
+                
+                recognition.onstart = () => {
+                    isListening = true;
+                    if (activeMicButton) {
+                        activeMicButton.classList.add('active');
+                        activeMicButton.title = 'Stop Dictation';
+                    }
+                    enableSpeakButtons(false); // Disable TTS while dictating
+                };
+
+                recognition.onresult = (event) => {
+                    if (!activeTextbox) return;
+
+                    let finalTranscript = '';
+                    let interimTranscript = '';
+                    
+                    for (let i = event.resultIndex; i < event.results.length; ++i) {
+                        const transcript = event.results[i][0].transcript;
+                        if (event.results[i].isFinal) {
+                            finalTranscript += transcript;
+                        } else {
+                            interimTranscript += transcript;
+                        }
+                    }
+
+                    const boxIndex = activeTextbox === textBox1 ? 0 : 1;
+                    
+                    if (finalTranscript) {
+                        currentContent[boxIndex] += finalTranscript;
+                    }
+
+                    // Update the textbox with the committed content plus the current interim text
+                    activeTextbox.value = currentContent[boxIndex] + interimTranscript;
+                };
+
+                recognition.onend = () => {
+                    isListening = false;
+                    if (activeMicButton) {
+                        activeMicButton.classList.remove('active');
+                        activeMicButton.title = 'Start Dictation';
+                    }
+                    activeTextbox = null; // Clear active target
+                    activeMicButton = null;
+                    enableSpeakButtons(true); // Re-enable TTS
+                };
+
+                recognition.onerror = (event) => {
+                    showToast(`STT Error: ${event.error}. Please ensure microphone is connected and permissions are granted.`, true);
+                    recognition.onend(); // Ensure state cleanup
+                };
+
+                function startSpeech(textbox, micButton) {
+                    if (isListening) {
+                        recognition.stop();
+                        return;
+                    }
+                    activeTextbox = textbox;
+                    activeMicButton = micButton;
+                    recognition.lang = languageSelect.value;
+                    
+                    // Clear only if the textbox is empty, otherwise append
+                    const boxIndex = activeTextbox === textBox1 ? 0 : 1;
+                    if (activeTextbox.value.trim() !== '') {
+                        currentContent[boxIndex] = activeTextbox.value + ' '; // Start appending with a space
+                    } else {
+                        currentContent[boxIndex] = '';
+                    }
+
+                    recognition.start();
+                }
+
+                mic1.onclick = () => startSpeech(textBox1, mic1);
+                mic2.onclick = () => startSpeech(textBox2, mic2);
+                
+                languageSelect.onchange = () => {
+                    if (isListening) recognition.stop();
+                    // Load voices will be called in the TTS section
+                };
+
+            } else {
+                showToast("Speech Recognition not supported in this browser.", true);
+                mic1.disabled = true;
+                mic2.disabled = true;
+            }
+
+            // --- Speech Synthesis (TTS) Setup ---
+            const synth = window.speechSynthesis;
+            
+            if (synth) {
+                const updateVoiceFeedback = (voice) => {
+                    if (voice) {
+                        voiceFeedback.textContent = `Active: ${voice.name} (${voice.lang})`;
+                    } else {
+                        voiceFeedback.textContent = `Active: System Default (${languageSelect.value})`;
+                    }
+                }
+
+                // Load voices and populate the voice selector
+                const loadVoices = () => {
+                    voices = synth.getVoices();
+                    voiceSelect.innerHTML = '';
+                    let selectedVoice = null;
+                    
+                    voices.forEach(voice => {
+                        const option = document.createElement('option');
+                        option.textContent = `${voice.name} (${voice.lang})`;
+                        option.value = voice.name;
+                        
+                        // Select default voice matching the STT language initially
+                        if (voice.lang === languageSelect.value && voice.default) {
+                            option.selected = true;
+                            selectedVoice = voice;
+                        }
+                        voiceSelect.appendChild(option);
+                    });
+                    updateVoiceFeedback(selectedVoice || voices.find(v => v.name === voiceSelect.value));
+                };
+                
+                synth.onvoiceschanged = loadVoices;
+                loadVoices(); // Try to load immediately
+
+                // Update feedback and re-prioritize voice when language changes
+                languageSelect.onchange = () => {
+                    if (isListening) recognition.stop();
+                    loadVoices(); 
+                };
+
+                voiceSelect.onchange = () => {
+                    const selectedVoice = voices.find(v => v.name === voiceSelect.value);
+                    updateVoiceFeedback(selectedVoice);
+                };
+                
+                // Event listener to manage Stop button state
+                synth.onstart = () => {
+                    toggleStopButton(stop1, true);
+                    toggleStopButton(stop2, true);
+                };
+
+                synth.onend = () => {
+                    toggleStopButton(stop1, false);
+                    toggleStopButton(stop2, false);
+                };
+
+                // Main TTS function
+                function speakText(content) {
+                    if (content.trim() === "") {
+                        return showToast("Nothing to speak in the textbox.", true);
+                    }
+                    
+                    if (synth.speaking) {
+                        synth.cancel(); // Stop current speech before starting new
+                    }
+
+                    const utterance = new SpeechSynthesisUtterance(content);
+                    
+                    // Set voice
+                    const selectedVoice = voices.find(v => v.name === voiceSelect.value);
+                    if (selectedVoice) {
+                        utterance.voice = selectedVoice;
+                        utterance.lang = selectedVoice.lang;
+                    } else {
+                        // Fallback to selected STT language if voice not found
+                        utterance.lang = languageSelect.value; 
+                    }
+
+                    // Set controls
+                    utterance.rate = parseFloat(rateControl.value);
+                    utterance.pitch = parseFloat(pitchControl.value);
+                    
+                    synth.speak(utterance);
+                }
+
+                speak1.onclick = () => speakText(textBox1.value);
+                speak2.onclick = () => speakText(textBox2.value);
+                
+                // Stop Button Functionality
+                stop1.onclick = stop2.onclick = () => {
+                    if (synth.speaking) {
+                        synth.cancel();
+                    }
+                };
+
+
+            } else {
+                showToast("Text-to-Speech not supported in this browser.", true);
+                speak1.disabled = true;
+                speak2.disabled = true;
+                stop1.disabled = true;
+                stop2.disabled = true;
+            }
+        });
+    </script>
+</body>
+</html>
